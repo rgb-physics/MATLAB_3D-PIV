@@ -10,7 +10,9 @@ format.
 Add this folder to the MATLAB path once, then call the API:
 
 ```matlab
+% Add the folder containing the +piv3d package.
 addpath('path/to/3D PIV')
+% Set the query stride and interrogation half-width in voxels.
 result = piv3d.estimateSparse(image1, image2, mask1, mask2, ...
     [12 12 12], 24, 'gaussian');
 ```
@@ -26,6 +28,30 @@ Integer image arrays are converted to double for FFT correlation. The
 returned coordinates and vector components use `[x y z] = [col row depth]`;
 displacements are in voxels per image pair. Convert them using voxel sizes
 and frame interval to obtain physical velocities.
+
+## Masks on a different voxel grid
+
+Pass a struct for each independently sampled mask, and pass the common
+intensity grid as the eighth argument. You can mix mask structs with
+same-grid arrays or `[]`. If either mask is `[]`, all centers are queried.
+
+```matlab
+% Describe both aligned grids in [row column depth] order and a common unit.
+imageGrid = struct('VoxelSpacing', [0.4 0.4 1.0], 'Origin', [0 0 0]);
+mask1 = struct('Data', coarseMask, 'VoxelSpacing', [0.8 0.8 2.0], ...
+    'Origin', [4 8 0]);
+result = piv3d.estimateSparse(image1, image2, mask1, sameGridMask2, ...
+    [12 12 12], 24, 'gaussian', imageGrid);
+```
+
+Use a common physical unit, such as micrometers, and specify both metadata
+vectors in `[row, column, depth]` order. Each origin is the physical center
+of the first voxel. The grids must have aligned axes. For each intensity-grid
+interrogation center, the estimator samples the nearest voxel of each mask
+and queries the center if either value is true. Ties go to the higher voxel
+index. A mask's extent includes the lower edge and excludes the upper edge,
+each half a voxel beyond the outer centers. Centers outside the extent are
+false for that mask. Correlation windows and outputs use the intensity grid.
 
 ## Layout for contributors
 

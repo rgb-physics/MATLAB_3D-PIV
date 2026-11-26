@@ -1,10 +1,15 @@
 function rootFolder = setup3DPIV()
-% AI-WRITTEN: Created by OpenAI Codex on 2026-10-06.
 %SETUP3DPIV Add the 3D PIV API root to the MATLAB path.
-%   Call this function after changing MATLAB's current folder to the
-%   '3D PIV' directory, or call it by its full path. Archived scripts and
-%   historical implementations are not added to the path.
+% Inputs:
+%   None. Run from the repository root or with the function on the path.
+% Outputs:
+%   rootFolder  Absolute path to the folder containing the +piv3d package.
+%
+% See also piv3d.estimateSparse
 
+% AI-WRITTEN: Created by OpenAI Codex on 2026-10-06.
+
+% Resolve the package root relative to this file.
 rootFolder = fileparts(mfilename('fullpath'));
 addpath(rootFolder);
 end

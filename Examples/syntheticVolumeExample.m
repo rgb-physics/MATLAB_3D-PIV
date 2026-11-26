@@ -1,13 +1,8 @@
 %% Sparse 3D PIV on moving synthetic Gaussian particles
-% This example generates a number of gaussian particles with radius sigma,
-% then shifts each by a unique displacement. The consequent pair of
-% gaussian particles are fed to the 3D PIV algorithm to calculate
-% velocities. Matrix size, particle density, particle size, query window
-% and spacing can all be changed to view the performance of the algorithm
-% under different conditions. The images are masked using binarizations of
-% themselves
-% NOTE: increasing matSide above 400 risks running into ram issue given
-% the rudimentary implementation of the generated data sets
+% Run this script to compare estimated and prescribed displacements in
+% voxels. The first comparison uses randomly placed particles. The second
+% places particles on the query grid so their centers are sampled directly.
+% Each rendered volume and its coordinate grids scale with matSide^3.
 
 apiRoot = fileparts(fileparts(mfilename('fullpath')));
 addpath(apiRoot);
@@ -22,7 +17,7 @@ sigma = 3.5; % Gaussian standard deviation, in voxels.
 maxDispPercent = 10;
 % maxDisplacement = matSize / maxDispPercent;
 maxDisplacement = [10 10 10];
-% Particle parameters
+% Set the query stride and window half-width in voxel units.
 spacing = [8 8 8];
 windowHalfWidth = 16;
 method = 'gaussian';
@@ -33,20 +28,20 @@ method = 'gaussian';
 % image edge so the rendered Gaussians remain inside both volumes.
 edgeMargin = ceil(maxDisplacement + 3 * sigma);
 
-% Force centers to be bounded well within edge margins
+% Draw particle centers in XYZ within the allowable interior.
 cenBnds = [edgeMargin; (matSize - edgeMargin)];
 limitMagnitude = diff(cenBnds);
 centersT1 = rand(numParticles,3).*limitMagnitude + edgeMargin;
 
-% Draw independent random directions and speeds. The normalization makes
-% each displacement magnitude lie in [0, maxDisplacement].
+% Draw unit directions and independent uniform displacement scales.
 randomDirections = randn(numParticles, 3);
 randomDirections = randomDirections ./ vecnorm(randomDirections, 2, 2);
+% Scale the direction components by the corresponding XYZ displacement limits.
 particleSpeeds = (maxDisplacement) .* rand(numParticles, 1);
 particleDisplacementsXYZ = randomDirections .* particleSpeeds;
 centersT2 = centersT1 + particleDisplacementsXYZ;
 
-% Generate images and masks
+% Render both frames and threshold their intensities for center selection.
 img1 = renderGaussianParticles(matSize, centersT1, sigma);
 img2 = renderGaussianParticles(matSize, centersT2, sigma);
 mask1 = img1 > 0.1;
@@ -92,12 +87,14 @@ axisCenters = unique(round([matSide/2:-spacing(1):1, ...
 axisCenters = axisCenters(axisCenters >= edgeMargin & ...
     axisCenters <= matSide - edgeMargin);
 [cenRows, cenCols, cenDeps] = ndgrid(axisCenters, axisCenters, axisCenters);
+% Reorder query-center columns from [row column depth] to XYZ.
 candidateCentersXYZ = [cenCols(:), cenRows(:), cenDeps(:)];
 
 minParticleSeparation = 2 * windowHalfWidth;
 particleCentersXYZ = zeros(numParticles, 3);
 numAccepted = 0;
 candidateOrder = randperm(size(candidateCentersXYZ, 1));
+% Visit candidate centers in random order and retain separated particles.
 for candidateIndex = candidateOrder
     candidate = candidateCentersXYZ(candidateIndex, :);
     if numAccepted == 0 || all(vecnorm(particleCentersXYZ(1:numAccepted, :) - ...
@@ -110,10 +107,10 @@ for candidateIndex = candidateOrder
     end
 end
 
-% Draw independent random directions and speeds. The normalization makes
-% each displacement magnitude lie in [0, maxDisplacement].
+% Draw unit directions and independent uniform displacement scales.
 randomDirections = randn(numParticles, 3);
 randomDirections = randomDirections ./ vecnorm(randomDirections, 2, 2);
+% Use the smallest component limit as the scalar displacement bound.
 particleSpeeds = min(maxDisplacement) * rand(numParticles, 1);
 particleDisplacementsXYZ = randomDirections .* particleSpeeds;
 nextParticleCentersXYZ = particleCentersXYZ + particleDisplacementsXYZ;
@@ -154,9 +151,11 @@ grid on;
 
 %% Local helper: sum isotropic 3D Gaussian particles into a volume
 function image = renderGaussianParticles(volumeSize, centersXYZ, sigma)
+% Internal. Render isotropic Gaussians using XYZ centers and sigma in voxels.
 [rowGrid, colGrid, depthGrid] = ndgrid(1:volumeSize(1), ...
     1:volumeSize(2), 1:volumeSize(3));
 image = zeros(volumeSize);
+% Accumulate one Gaussian per particle, matching XYZ to column, row, and depth.
 for particleIndex = 1:size(centersXYZ, 1)
     centerX = centersXYZ(particleIndex, 1);
     centerY = centersXYZ(particleIndex, 2);
